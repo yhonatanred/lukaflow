@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LukaFlow" />
+  <title>LukaFlow — Control Financiero Personal</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar PC -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">LF</div>
+        <div>
+          <h1>LukaFlow</h1>
+          <span class="brand-sub">Finanzas Personales COP</span>
+        </div>
+      </div>
+
+      <nav class="side-nav">
+        <button class="nav-btn active" data-view="dashboard">📊 <span>Resumen</span></button>
+        <button class="nav-btn" data-view="fijos">📌 <span>Pagos Fijos</span></button>
+        <button class="nav-btn" data-view="movimientos">💸 <span>Movimientos</span></button>
+        <button class="nav-btn" data-view="prestamos">🏦 <span>Préstamos</span></button>
+        <button class="nav-btn" data-view="tarjetas">💳 <span>Tarjetas Crédito</span></button>
+        <button class="nav-btn" data-view="medios">👛 <span>Medios de Pago</span></button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="syncStatusDesktop" class="sync-badge offline">● Modo Local</div>
+        <button class="btn btn-outline btn-sm" id="btnSyncDesktop">🔄 Sincronizar</button>
+        <button class="btn btn-ghost btn-sm" id="btnConfigDesktop">⚙️ Configurar BD</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Top Bar Mobile -->
+      <header class="mobile-header">
+        <div class="brand-mini">
+          <span class="brand-logo-sm">LF</span>
+          <strong>LukaFlow</strong>
+        </div>
+        <div class="mobile-header-actions">
+          <span id="syncStatusMobile" class="sync-dot offline" title="Estado de sincronización"></span>
+          <button class="icon-btn" id="btnSyncMobile" title="Sincronizar con Google Sheets">🔄</button>
+          <button class="icon-btn" id="btnConfigMobile" title="Configurar conexión Google Sheets">⚙️</button>
+        </div>
+      </header>
+
+      <!-- VIEW 1: DASHBOARD -->
+      <section id="view-dashboard" class="view active">
+        <div class="view-header">
+          <div>
+            <h2>Resumen General</h2>
+            <p class="muted" id="currentMonthLabel">Mes actual</p>
+          </div>
+          <button class="btn btn-primary" id="btnQuickAddDesktop">+ Nuevo Movimiento</button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-balance">
+            <span class="kpi-label">Balance Neto</span>
+            <strong class="kpi-value" id="kpiBalance">$ 0</strong>
+            <span class="kpi-sub">Ingresos - Gastos</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Ingresos</span>
+            <strong class="kpi-value text-green" id="kpiIngresos">$ 0</strong>
+            <span class="kpi-sub">Total registrado</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Gastos y Compras</span>
+            <strong class="kpi-value text-red" id="kpiGastos">$ 0</strong>
+            <span class="kpi-sub">Total registrado</span>
+          </div>
+          <div class="kpi-card" style="cursor:pointer" onclick="LukaApp.switchView('fijos')">
+            <span class="kpi-label">Falta por Pagar (Fijos)</span>
+            <strong class="kpi-value text-amber" id="kpiFijosPendientes">$ 0</strong>
+            <span class="kpi-sub" id="kpiFijosPeriodoSub">Ver lista del mes →</span>
+          </div>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="card">
+            <div class="card-header">
+              <h3>Deudas y Compromisos</h3>
+            </div>
+            <div class="debt-summary-list">
+              <div class="debt-row">
+                <span>🏦 Saldo pendiente préstamos</span>
+                <strong id="kpiDeudaPrestamos">$ 0</strong>
+              </div>
+              <div class="debt-row">
+                <span>💳 Total a pagar tarjetas (incl. manejo)</span>
+                <strong id="kpiDeudaTC">$ 0</strong>
+              </div>
+              <div class="debt-row">
+                <span>📅 Cuota mensual préstamos</span>
+                <strong id="kpiCuotaPrestamos">$ 0</strong>
+              </div>
+              <div class="debt-row">
+                <span>📌 Total a separar (Cuotas + Tarjetas)</span>
+                <strong class="text-amber" id="kpiCompromiso">$ 0</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Gastos por Categoría</h3>
+            </div>
+            <div id="categoryBreakdown" class="breakdown-list">
+              <p class="empty-msg">Aún no hay gastos registrados.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Últimos Movimientos</h3>
+            <button class="btn-link" onclick="LukaApp.switchView('movimientos')">Ver todos →</button>
+          </div>
+          <div id="recentMovimientos" class="list-container">
+            <p class="empty-msg">Sin movimientos todavía. Usa el botón + para registrar tu primer gasto o ingreso.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: PAGOS FIJOS / COMPROMISOS DEL MES -->
+      <section id="view-fijos" class="view">
+        <div class="view-header">
+          <div>
+            <h2>Pagos Fijos del Mes</h2>
+            <p class="muted">Tu lista obligatoria por ciclo (tipo Keep) con plantilla, préstamos y tarjetas</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline btn-sm" id="btnOpenPlantilla">📋 Mi Plantilla Fija</button>
+            <button class="btn btn-primary btn-sm" id="btnGenerarPeriodo">✨ Nuevo Mes</button>
+          </div>
+        </div>
+
+        <div class="card period-bar">
+          <div class="period-select-wrap">
+            <label for="fijosPeriodoSelect" class="muted">Período / Ciclo:</label>
+            <select id="fijosPeriodoSelect" class="input"></select>
+          </div>
+          <button class="btn btn-outline btn-sm" id="btnAddPagoPuntual">+ Gasto Puntual en este Mes</button>
+        </div>
+
+        <div class="kpi-grid kpi-grid-3">
+          <div class="kpi-card">
+            <span class="kpi-label">Total Obligatorio</span>
+            <strong class="kpi-value" id="fijosTotalMes">$ 0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Ya Pagado</span>
+            <strong class="kpi-value text-green" id="fijosPagadoMes">$ 0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Falta por Pagar</span>
+            <strong class="kpi-value text-red" id="fijosFaltaMes">$ 0</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="breakdown-head">
+            <strong id="fijosProgressLabel">Progreso del período: 0 / 0 pagados</strong>
+            <span class="muted" id="fijosProgressPct">0%</span>
+          </div>
+          <div class="progress-bar">
+            <div id="fijosProgressFill" class="progress-fill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 id="fijosListTitle">Lista de Pagos</h3>
+          </div>
+          <div id="fijosChecklist" class="list-container">
+            <p class="empty-msg">Aún no tienes un período creado. Configura tu <strong>Plantilla Fija</strong> o toca <strong>✨ Nuevo Mes</strong> para empezar.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Historial de Meses / Períodos</h3>
+          </div>
+          <div id="fijosHistorialList" class="list-container">
+            <p class="empty-msg">Aquí aparecerá el resumen de cada mes que vayas cerrando.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: MOVIMIENTOS -->
+      <section id="view-movimientos" class="view">
+        <div class="view-header">
+          <div>
+            <h2>Compras, Gastos e Ingresos</h2>
+            <p class="muted">Registra tus movimientos diarios</p>
+          </div>
+          <button class="btn btn-primary" id="btnAddMovimiento">+ Registrar</button>
+        </div>
+
+        <div class="filters-bar card">
+          <input type="month" id="filterMes" class="input" />
+          <select id="filterTipo" class="input">
+            <option value="">Todos los tipos</option>
+            <option value="Gasto">Gastos / Compras</option>
+            <option value="Ingreso">Ingresos</option>
+          </select>
+          <select id="filterMedio" class="input">
+            <option value="">Todos los medios</option>
+          </select>
+        </div>
+
+        <div class="card">
+          <div id="movimientosList" class="list-container">
+            <p class="empty-msg">No hay movimientos para este filtro.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: PRÉSTAMOS -->
+      <section id="view-prestamos" class="view">
+        <div class="view-header">
+          <div>
+            <h2>Préstamos y Créditos</h2>
+            <p class="muted">Sin intereses, Gota a Gota, Bancos, Addi, Sistecrédito y préstamos en curso</p>
+          </div>
+          <button class="btn btn-primary" id="btnAddPrestamo">+ Nuevo Préstamo</button>
+        </div>
+
+        <div class="kpi-grid kpi-grid-3">
+          <div class="kpi-card">
+            <span class="kpi-label">Saldo Total Pendiente</span>
+            <strong class="kpi-value text-red" id="prestamosTotalSaldo">$ 0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Cuota Mensual Total</span>
+            <strong class="kpi-value text-amber" id="prestamosTotalCuota">$ 0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Préstamos Activos</span>
+            <strong class="kpi-value" id="prestamosActivosCount">0</strong>
+          </div>
+        </div>
+
+        <!-- Resumen agrupado por Entidad (ej. Addi con varias compras) -->
+        <div id="prestamosEntidadesSection" class="card hidden">
+          <div class="card-header">
+            <h3>Resumen Mensual por Entidad (Pago Agrupado)</h3>
+          </div>
+          <div id="prestamosEntidadesList" class="list-container"></div>
+        </div>
+
+        <div id="prestamosList" class="cards-grid">
+          <p class="empty-msg card">No tienes préstamos registrados. Agrega uno nuevo o uno que ya lleves pagando.</p>
+        </div>
+      </section>
+
+      <!-- VIEW 5: TARJETAS DE CRÉDITO -->
+      <section id="view-tarjetas" class="view">
+        <div class="view-header">
+          <div>
+            <h2>Tarjetas de Crédito</h2>
+            <p class="muted">Si hay gasto, la cuota de manejo se suma automáticamente dentro de la misma tarjeta</p>
+          </div>
+          <button class="btn btn-primary" id="btnAddTarjeta">+ Nueva Tarjeta</button>
+        </div>
+
+        <div class="kpi-grid kpi-grid-3">
+          <div class="kpi-card">
+            <span class="kpi-label">Cupo Total</span>
+            <strong class="kpi-value" id="tcCupoTotal">$ 0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Total a Pagar (incl. manejo)</span>
+            <strong class="kpi-value text-red" id="tcSaldoUsado">$ 0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Cupo Disponible</span>
+            <strong class="kpi-value text-green" id="tcCupoDisponibleTotal">$ 0</strong>
+          </div>
+        </div>
+
+        <div id="tarjetasList" class="cards-grid">
+          <p class="empty-msg card">No tienes tarjetas de crédito registradas.</p>
+        </div>
+      </section>
+
+      <!-- VIEW 6: MEDIOS DE PAGO -->
+      <section id="view-medios" class="view">
+        <div class="view-header">
+          <div>
+            <h2>Medios de Pago</h2>
+            <p class="muted">Agrega o quita cuentas, billeteras digitales y efectivo</p>
+          </div>
+          <button class="btn btn-primary" id="btnAddMedio">+ Agregar Medio</button>
+        </div>
+
+        <div id="mediosList" class="cards-grid"></div>
+      </section>
+    </main>
+
+    <!-- Floating Quick Add Button Mobile -->
+    <button class="mobile-fab" id="btnQuickAddMobile" aria-label="Nuevo movimiento">+</button>
+
+    <!-- Bottom Navigation Mobile -->
+    <nav class="bottom-nav">
+      <button class="bnav-btn active" data-view="dashboard"><span>📊</span><small>Inicio</small></button>
+      <button class="bnav-btn" data-view="fijos"><span>📌</span><small>Fijos</small></button>
+      <button class="bnav-btn" data-view="movimientos"><span>💸</span><small>Gastos</small></button>
+      <button class="bnav-btn" data-view="prestamos"><span>🏦</span><small>Préstamos</small></button>
+      <button class="bnav-btn" data-view="tarjetas"><span>💳</span><small>Tarjetas</small></button>
+      <button class="bnav-btn" data-view="medios"><span>👛</span><small>Medios</small></button>
+    </nav>
+  </div>
+
+  <!-- MODAL: MOVIMIENTO -->
+  <div id="modalMovimiento" class="modal hidden">
+    <div class="modal-backdrop" onclick="LukaApp.closeModal('modalMovimiento')"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modalMovTitle">Nuevo Movimiento</h3>
+        <button class="icon-btn" onclick="LukaApp.closeModal('modalMovimiento')">✕</button>
+      </div>
+      <form id="formMovimiento" class="form-stack">
+        <input type="hidden" id="movId" />
+        <div class="segmented">
+          <label><input type="radio" name="movTipo" value="Gasto" checked /> <span>💸 Gasto / Compra</span></label>
+          <label><input type="radio" name="movTipo" value="Ingreso" /> <span>💵 Ingreso</span></label>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Monto (COP)</label>
+            <input type="number" id="movMonto" class="input" required min="1" step="any" placeholder="Ej: 45000" />
+          </div>
+          <div class="field">
+            <label>Fecha</label>
+            <input type="date" id="movFecha" class="input" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Categoría</label>
+            <select id="movCategoria" class="input" required></select>
+          </div>
+          <div class="field">
+            <label>Medio de Pago</label>
+            <select id="movMedio" class="input" required></select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Descripción</label>
+          <input type="text" id="movDescripcion" class="input" required placeholder="Ej: Almuerzo, gasolina, mercado..." />
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Cuotas (si aplica TC)</label>
+            <input type="number" id="movCuotas" class="input" min="1" max="60" value="1" />
+          </div>
+          <div class="field">
+            <label>Notas (opcional)</label>
+            <input type="text" id="movNotas" class="input" placeholder="Detalle adicional" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="LukaApp.closeModal('modalMovimiento')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: GENERAR NUEVO PERÍODO (PAGOS FIJOS) -->
+  <div id="modalNuevoPeriodo" class="modal hidden">
+    <div class="modal-backdrop" onclick="LukaApp.closeModal('modalNuevoPeriodo')"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Generar Nuevo Mes / Ciclo</h3>
+        <button class="icon-btn" onclick="LukaApp.closeModal('modalNuevoPeriodo')">✕</button>
+      </div>
+      <form id="formNuevoPeriodo" class="form-stack">
+        <div class="field">
+          <label>Nombre del Período (ej: "Noviembre (Pagos 1-10 Dic)")</label>
+          <input type="text" id="npNombre" class="input" required placeholder="Ej: Diciembre (Pagos 1-10 Ene)" />
+        </div>
+        <p id="npResumenImport" class="calc-hint"></p>
+        <div class="check-group">
+          <label class="check-row"><input type="checkbox" id="npIncluirPlantilla" checked /> <span>Incluir mi <strong>Plantilla de Gastos Fijos</strong></span></label>
+          <label class="check-row"><input type="checkbox" id="npIncluirPrestamos" checked /> <span>Traer cuotas de <strong>Préstamos Activos</strong></span></label>
+          <label class="check-row" style="padding-left:22px;"><input type="checkbox" id="npAgruparPrestamos" checked /> <span>Agrupar compras de la misma entidad (ej. Addi en 1 solo pago)</span></label>
+          <label class="check-row"><input type="checkbox" id="npIncluirTC" checked /> <span>Traer saldo total a pagar de <strong>Tarjetas de Crédito</strong> (incl. manejo si hubo uso)</span></label>
+        </div>
+        <p class="muted">El mes anterior quedará guardado intacto en tu Historial.</p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="LukaApp.closeModal('modalNuevoPeriodo')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Crear Período</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: GASTO PUNTUAL O EDITAR ÍTEM DEL MES -->
+  <div id="modalPagoMesItem" class="modal hidden">
+    <div class="modal-backdrop" onclick="LukaApp.closeModal('modalPagoMesItem')"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modalPagoMesTitle">Agregar Gasto al Período</h3>
+        <button class="icon-btn" onclick="LukaApp.closeModal('modalPagoMesItem')">✕</button>
+      </div>
+      <form id="formPagoMesItem" class="form-stack">
+        <input type="hidden" id="pmId" />
+        <div class="field">
+          <label>Concepto / Gasto</label>
+          <input type="text" id="pmNombre" class="input" required placeholder="Ej: SOAT moto, Recibo luz, Internet..." />
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Valor Estimado (COP)</label>
+            <input type="number" id="pmValor" class="input" required min="0" step="any" placeholder="Ej: 150000" />
+          </div>
+          <div class="field">
+            <label>Día límite (opcional)</label>
+            <input type="number" id="pmDia" class="input" min="1" max="31" placeholder="Ej: 10" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Categoría</label>
+            <select id="pmCategoria" class="input"></select>
+          </div>
+          <div class="field">
+            <label>Notas</label>
+            <input type="text" id="pmNotas" class="input" placeholder="Opcional" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="LukaApp.closeModal('modalPagoMesItem')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: MARCAR PAGO FIJO COMO PAGADO -->
+  <div id="modalPagarFijo" class="modal hidden">
+    <div class="modal-backdrop" onclick="LukaApp.closeModal('modalPagarFijo')"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Confirmar Pago</h3>
+        <button class="icon-btn" onclick="LukaApp.closeModal('modalPagarFijo')">✕</button>
+      </div>
+      <form id="formPagarFijo" class="form-stack">
+        <input type="hidden" id="pfId" />
+        <p id="pfConceptoLabel" style="font-weight:600;"></p>
+        <div class="form-row">
+          <div class="field">
+            <label>Valor Real Pagado (COP)</label>
+            <input type="number" id="pfValorReal" class="input" required min="0" step="any" />
+          </div>
+          <div class="field">
+            <label>Fecha de Pago</label>
+            <input type="date" id="pfFecha" class="input" required />
+          </div>
+        </div>
+        <div class="field">
+          <label>Medio de Pago</label>
+          <select id="pfMedio" class="input" required></select>
+        </div>
+        <label class="check-row">
+          <input type="checkbox" id="pfCrearMovimiento" checked />
+          <span>Registrar automáticamente este pago en <strong>Movimientos</strong></span>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="LukaApp.closeModal('modalPagarFijo')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">✓ Marcar Pagado</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PLANTILLA DE GASTOS FIJOS RECURRENTES -->
+  <div id="modalPlantillaFijos" class="modal hidden">
+    <div class="modal-backdrop" onclick="LukaApp.closeModal('modalPlantillaFijos')"></div>
+    <div class="modal-box modal-lg">
+      <div class="modal-header">
+        <h3>Mi Plantilla de Gastos Fijos</h3>
+        <button class="icon-btn" onclick="LukaApp.closeModal('modalPlantillaFijos')">✕</button>
+      </div>
+      <p class="muted" style="margin-bottom:12px;">Agrega aquí los pagos que se repiten cada mes (internet, servicios, plan móvil, etc.). Cada vez que crees un <strong>Nuevo Mes</strong> se cargarán automáticamente.</p>
+
+      <form id="formPlantillaItem" class="form-stack" style="margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--border);">
+        <input type="hidden" id="plId" />
+        <div class="form-row">
+          <div class="field">
+            <label>Nombre del gasto fijo</label>
+            <input type="text" id="plNombre" class="input" required placeholder="Ej: Internet Celsia, Plan celular, Energía..." />
+          </div>
+          <div class="field">
+            <label>Valor Estimado (COP)</label>
+            <input type="number" id="plValor" class="input" required min="0" step="any" placeholder="Ej: 85000" />
+          </div>
+        </div>
+        <div class="form-row form-row-3">
+          <div class="field">
+            <label>Categoría</label>
+            <select id="plCategoria" class="input"></select>
+          </div>
+          <div class="field">
+            <label>Día límite (1-31)</label>
+            <input type="number" id="plDia" class="input" min="1" max="31" placeholder="Ej: 10" />
+          </div>
+          <div class="field" style="display:flex; align-items:flex-end;">
+            <button type="submit" class="btn btn-primary" style="width:100%;">+ Guardar en Plantilla</button>
+          </div>
+        </div>
+      </form>
+
+      <div id="plantillaList" class="list-container"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: PRÉSTAMO -->
+  <div id="modalPrestamo" class="modal hidden">
+    <div class="modal-backdrop" onclick="LukaApp.closeModal('modalPrestamo')"></div>
+    <div class="modal-box modal-lg">
+      <div class="modal-header">
+        <h3 id="modalPrestamoTitle">Registrar Préstamo</h3>
+        <button class="icon-btn" onclick="LukaApp.closeModal('modalPrestamo')">✕</button>
+      </div>
+      <form id="formPrestamo" class="form-stack">
+        <input type="hidden" id="presId" />
+        <div class="form-row">
+          <div class="field">
+            <label>Nombre del Préstamo</label>
+            <input type="text" id="presNombre" class="input" required placeholder="Ej: Préstamo moto, Addi celular..." />
+          </div>
+          <div class="field">
+            <label>Modalidad</label>
+            <select id="presModalidad" class="input" required>
+              <option value="Banco">🏦 Banco (Cuota fija / Interés compuesto)</option>
+              <option value="Addi">🟣 Addi (Cuotas fijas / 0% o financiado)</option>
+              <option value="Sistecrédito">🔵 Sistecrédito (Cuotas fijas)</option>
+              <option value="Sin Intereses">🤝 Sin Intereses (0%)</option>
+              <option value="Gota a Gota">⚡ Gota a Gota (Interés simple mensual)</option>
+              <option value="Otro">📌 Otro / Personalizado</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label>Entidad o Persona (mismo nombre para agrupar, ej: Addi)</label>
+            <input type="text" id="presEntidad" class="input" placeholder="Ej: Addi, Banco de Bogotá, Familiar..." />
+          </div>
+          <div class="field">
+            <label>Total Prestado (COP)</label>
+            <input type="number" id="presTotal" class="input" required min="1" step="any" placeholder="Ej: 2000000" />
+          </div>
+        </div>
+
+        <div class="calc-hint">
+          💡 <strong>Cálculo automático:</strong> Ingresa la <em>Cuota Mensual</em> y deja el <em>% de interés</em> vacío para que LukaFlow lo calcule automáticamente — o ingresa el <em>%</em> para calcular la cuota.
+        </div>
+
+        <div class="form-row form-row-3">
+          <div class="field">
+            <label>Cantidad de Cuotas</label>
+            <input type="number" id="presCuotas" class="input" required min="1" max="360" placeholder="Ej: 12" />
+          </div>
+          <div class="field">
+            <label>Cuotas Ya Pagadas</label>
+            <input type="number" id="presPagadas" class="input" min="0" value="0" placeholder="0 si es nuevo" />
+          </div>
+          <div class="field">
+            <label>Cuota Mensual (COP)</label>
+            <input type="number" id="presCuotaMensual" class="input" min="0" step="any" placeholder="Auto o manual" />
+          </div>
+        </div>
+
+        <div class="form-row form-row-3">
+          <div class="field">
+            <label>Tipo de Tasa</label>
+            <select id="presTipoTasa" class="input">
+              <option value="MV">% Mensual (M.V.)</option>
+              <option value="EA">% Efectivo Anual (E.A. Colombia)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Tasa de Interés (%)</label>
+            <input type="number" id="presTasaInput" class="input" min="0" step="0.01" placeholder="Opcional (auto)" />
+          </div>
+          <div class="field">
+            <label>Referencia Colombia</label>
+            <select id="presPresetColombia" class="input">
+              <option value="">-- Elegir referencia --</option>
+              <option value="0|MV">0% Sin intereses / Addi 3 cuotas</option>
+              <option value="1.8|MV">1.8% M.V. (~23.9% E.A. Consumo)</option>
+              <option value="2.1|MV">2.1% M.V. (~28.3% E.A. Alto)</option>
+              <option value="25|EA">25.0% E.A. (Tasa bancaria típica)</option>
+              <option value="10|MV">10% M.V. (Gota a gota)</option>
+              <option value="20|MV">20% M.V. (Gota a gota alto)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="presPreview" class="calc-preview">
+          <div><span>Cuota Mensual:</span> <strong id="prevCuota">$ 0</strong></div>
+          <div><span>Tasa Mensual:</span> <strong id="prevMV">0.00%</strong></div>
+          <div><span>Tasa E.A.:</span> <strong id="prevEA">0.00%</strong></div>
+          <div><span>Total a Pagar:</span> <strong id="prevTotalPagar">$ 0</strong></div>
+          <div><span>Interés Total:</span> <strong id="prevInteres">$ 0</strong></div>
+          <div><span>Saldo Pendiente:</span> <strong id="prevSaldo">$ 0</strong></div>
+        </div>
+
+        <div class="form-row form-row-3">
+          <div class="field">
+            <label>Fecha Inicio</label>
+            <input type="date" id="presFechaInicio" class="input" />
+          </div>
+          <div class="field">
+            <label>Día de Pago (1-31)</label>
+            <input type="number" id="presDiaPago" class="input" min="1" max="31" placeholder="Ej: 15" />
+          </div>
+          <div class="field">
+            <label>Estado</label>
+            <select id="presEstado" class="input">
+              <option value="Activo">Activo</option>
+              <option value="Pagado">Pagado</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Notas</label>
+          <input type="text" id="presNotas" class="input" placeholder="Ej: Se paga por Nequi, descuento por pronto pago..." />
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="LukaApp.closeModal('modalPrestamo')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar Préstamo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PAGAR MES COMPLETO DE ENTIDAD (ej. Addi) -->
+  <div id="modalPagarEntidad" class="modal hidden">
+    <div class="modal-backdrop" onclick="LukaApp.closeModal('modalPagarEntidad')"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Pagar Mes Completo por Entidad</h3>
+        <button class="icon-btn" onclick="LukaApp.closeModal('modalPagarEntidad')">✕</button>
+      </div>
+      <form id="formPagarEntidad" class="form-stack">
+        <input type="hidden" id="peEntidad" />
+        <p id="peInfoLabel" style="font-weight:600;"></p>
+        <div id="peDetalleList" class="check-group"></div>
+        <div class="form-row">
+          <div class="field">
+            <label>Valor Total Pagado (COP)</label>
+            <input type="number" id="peValorTotal" class="input" required min="1" step="any" />
+          </div>
+          <div class="field">
+            <label>Fecha de Pago</label>
+            <input type="date" id="peFecha" class="input" required />
+          </div>
+        </div>
+        <div class="field">
+          <label>Medio de Pago</label>
+          <select id="peMedio" class="input" required></select>
+        </div>
+        <label class="check-row">
+          <input type="checkbox" id="peCrearMovimiento" checked />
+          <span>Registrar 1 gasto consolidado en <strong>Movimientos</strong></span>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="LukaApp.closeModal('modalPagarEntidad')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">✓ Confirmar Pago Grupal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PAGAR CUOTA DE PRÉSTAMO -->
+  <div id="modalPagarCuota" class="modal hidden">
+    <div class="modal-backdrop" onclick="LukaApp.closeModal('modalPagarCuota')"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Registrar Pago de Cuota</h3>
+        <button class="icon-btn" onclick="LukaApp.closeModal('modalPagarCuota')">✕</button>
+      </div>
+      <form id="formPagarCuota" class="form-stack">
+        <input type="hidden" id="pcId" />
+        <p id="pcInfoLabel" style="font-weight:600;"></p>
+        <div class="form-row">
+          <div class="field">
+            <label>Valor real cobrado (COP)</label>
+            <input type="number" id="pcValorReal" class="input" required min="1" step="any" />
+          </div>
+          <div class="field">
+            <label>Fecha de pago</label>
+            <input type="date" id="pcFecha" class="input" required />
+          </div>
+        </div>
+        <div class="field">
+          <label>Medio de pago</label>
+          <select id="pcMedio" class="input" required></select>
+        </div>
+        <label class="check-row">
+          <input type="checkbox" id="pcActualizarCuotaBase" />
+          <span>Actualizar también la cuota mensual base si cambió</span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="pcCrearMovimiento" checked />
+          <span>Registrar este pago automáticamente en <strong>Movimientos</strong></span>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="LukaApp.closeModal('modalPagarCuota')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">✓ Confirmar Pago</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ABONO EXTRAORDINARIO A CAPITAL -->
+  <div id="modalAbonarPrestamo" class="modal hidden">
+    <div class="modal-backdrop" onclick="LukaApp.closeModal('modalAbonarPrestamo')"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Abonar a Capital / Deuda</h3>
+        <button class="icon-btn" onclick="LukaApp.closeModal('modalAbonarPrestamo')">✕</button>
+      </div>
+      <form id="formAbonarPrestamo" class="form-stack">
+        <input type="hidden" id="abId" />
+        <p id="abInfoLabel" style="font-weight:600;"></p>
+        <div class="form-row">
+          <div class="field">
+            <label>Monto a abonar (COP)</label>
+            <input type="number" id="abMonto" class="input" required min="1" step="any" placeholder="Ej: 500000" />
+          </div>
+          <div class="field">
+            <label>Fecha del abono</label>
+            <input type="date" id="abFecha" class="input" required />
+          </div>
+        </div>
+        <div class="field">
+          <label>¿Cómo aplica este abono? (Banco de Bogotá / Addi)</label>
+          <select id="abTipo" class="input" required>
+            <option value="reducir_plazo">⏱️ Reducir tiempo total (misma cuota, menos cuotas)</option>
+            <option value="reducir_cuota">📉 Reducir valor de la cuota (mismas cuotas, cuota más baja)</option>
+          </select>
+        </div>
+        <div id="abPreview" class="calc-preview">
+          <div><span>Nuevo Saldo:</span> <strong id="abPrevSaldo">$ 0</strong></div>
+          <div><span>Nueva Cuota:</span> <strong id="abPrevCuota">$ 0</strong></div>
+          <div><span>Cuotas Restantes:</span> <strong id="abPrevCuotas">0</strong></div>
+        </div>
+        <div class="field">
+          <label>Medio de pago</label>
+          <select id="abMedio" class="input" required></select>
+        </div>
+        <label class="check-row">
+          <input type="checkbox" id="abCrearMovimiento" checked />
+          <span>Registrar este abono automáticamente en <strong>Movimientos</strong></span>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="LukaApp.closeModal('modalAbonarPrestamo')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">💰 Aplicar Abono</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: TARJETA DE CRÉDITO -->
+  <div id="modalTarjeta" class="modal hidden">
+    <div class="modal-backdrop" onclick="LukaApp.closeModal('modalTarjeta')"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modalTarjetaTitle">Nueva Tarjeta de Crédito</h3>
+        <button class="icon-btn" onclick="LukaApp.closeModal('modalTarjeta')">✕</button>
+      </div>
+      <form id="formTarjeta" class="form-stack">
+        <input type="hidden" id="tcId" />
+        <div class="form-row">
+          <div class="field">
+            <label>Nombre / Alias</label>
+            <input type="text" id="tcNombre" class="input" required placeholder="Ej: Visa Oro, Nu, RappiCard" />
+          </div>
+          <div class="field">
+            <label>Banco / Emisor</label>
+            <input type="text" id="tcBanco" class="input" required placeholder="Ej: Bancolombia, Nu, Davivienda" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Cupo Total (COP)</label>
+            <input type="number" id="tcCupo" class="input" required min="0" step="any" placeholder="Ej: 3000000" />
+          </div>
+          <div class="field">
+            <label>Saldo Usado en Compras (COP)</label>
+            <input type="number" id="tcSaldo" class="input" required min="0" step="any" value="0" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Cuota Mensual / Manejo (COP)</label>
+            <input type="number" id="tcCuotaManejo" class="input" min="0" step="any" value="0" placeholder="Ej: 28000" />
+          </div>
+          <div class="field">
+            <label>¿Cobra cuota de manejo si hay gasto?</label>
+            <select id="tcCobraUso" class="input">
+              <option value="Sí">Sí, se suma en la tarjeta si hay gasto</option>
+              <option value="No">No (Exonerada / $0)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row form-row-3">
+          <div class="field">
+            <label>Tasa E.A. (%)</label>
+            <input type="number" id="tcTasaEA" class="input" min="0" step="0.01" placeholder="Ej: 26.5" />
+          </div>
+          <div class="field">
+            <label>Día Corte</label>
+            <input type="number" id="tcCorte" class="input" min="1" max="31" placeholder="Ej: 15" />
+          </div>
+          <div class="field">
+            <label>Día Pago</label>
+            <input type="number" id="tcPago" class="input" min="1" max="31" placeholder="Ej: 5" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Notas</label>
+          <input type="text" id="tcNotas" class="input" placeholder="Ej: Si hago 4 compras al mes no cobra manejo" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="LukaApp.closeModal('modalTarjeta')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar Tarjeta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: MEDIO DE PAGO -->
+  <div id="modalMedio" class="modal hidden">
+    <div class="modal-backdrop" onclick="LukaApp.closeModal('modalMedio')"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Agregar Medio de Pago</h3>
+        <button class="icon-btn" onclick="LukaApp.closeModal('modalMedio')">✕</button>
+      </div>
+      <form id="formMedio" class="form-stack">
+        <input type="hidden" id="mpId" />
+        <div class="field">
+          <label>Nombre</label>
+          <input type="text" id="mpNombre" class="input" required placeholder="Ej: Nequi, Efectivo, Nu Ahorros..." />
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Tipo</label>
+            <select id="mpTipo" class="input">
+              <option value="Efectivo">Efectivo</option>
+              <option value="Billetera Digital">Billetera Digital</option>
+              <option value="Cuenta Bancaria">Cuenta Bancaria</option>
+              <option value="Tarjeta Débito">Tarjeta Débito</option>
+              <option value="Tarjeta Crédito">Tarjeta Crédito</option>
+              <option value="Otro">Otro</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Saldo Inicial (COP)</label>
+            <input type="number" id="mpSaldo" class="input" value="0" step="any" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Notas</label>
+          <input type="text" id="mpNotas" class="input" placeholder="Opcional" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="LukaApp.closeModal('modalMedio')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar Medio</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIGURACIÓN GOOGLE SHEETS -->
+  <div id="modalConfig" class="modal hidden">
+    <div class="modal-backdrop" onclick="LukaApp.closeModal('modalConfig')"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Conexión con Google Sheets</h3>
+        <button class="icon-btn" onclick="LukaApp.closeModal('modalConfig')">✕</button>
+      </div>
+      <form id="formConfig" class="form-stack">
+        <p class="muted">Pega la URL de tu aplicación web de Google Apps Script (archivo <code>backend/Code.js</code>) para sincronizar LukaFlow en tiempo real con <strong>LukaFlow_BD</strong> en tu Drive.</p>
+        <div class="field">
+          <label>URL del Web App (Apps Script)</label>
+          <input type="url" id="configApiUrl" class="input" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="LukaApp.closeModal('modalConfig')">Cerrar</button>
+          <button type="submit" class="btn btn-primary">Guardar y Conectar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Módulos JS -->
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/movimientos.js"></script>
+  <script src="js/prestamos.js"></script>
+  <script src="js/tarjetas.js"></script>
+  <script src="js/fijos.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
