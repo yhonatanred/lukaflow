@@ -1,4 +1,4 @@
-// js/api.js — Capa de datos híbrida (Google Sheets vía Apps Script + caché localStorage)
+// js/api.js — Capa de datos híbrida rápida (Optimistic UI + Cola en segundo plano + Auto-sync con Google Sheets)
 window.LukaAPI = {
   state: {
     Movimientos: [],
@@ -10,6 +10,12 @@ window.LukaAPI = {
     Fijos_Plantilla: [],
     Pagos_Mes: []
   },
+
+  _writeQueue: [],
+  _isFlushing: false,
+  _lastSyncHash: "",
+  _autoSyncTimer: null,
+  _onRemoteChange: null,
 
   getApiUrl() {
     return localStorage.getItem(LukaConfig.API_URL_KEY) || LukaConfig.DEFAULT_API_URL || "";
@@ -34,6 +40,7 @@ window.LukaAPI = {
           Fijos_Plantilla: parsed.Fijos_Plantilla || [],
           Pagos_Mes: parsed.Pagos_Mes || []
         };
+        this._lastSyncHash = JSON.stringify(this.state);
         return;
       } catch (e) {
         console.warn("Error leyendo caché local:", e);
@@ -53,58 +60,113 @@ window.LukaAPI = {
   },
 
   saveLocal() {
-    localStorage.setItem(LukaConfig.STORAGE_KEY, JSON.stringify(this.state));
+    const serialized = JSON.stringify(this.state);
+    this._lastSyncHash = serialized;
+    localStorage.setItem(LukaConfig.STORAGE_KEY, serialized);
   },
 
-  async syncFromSheets() {
+  async syncFromSheets(onlyIfChanged = false) {
     const url = this.getApiUrl();
     if (!url) {
-      this.updateSyncBadge(false);
+      this.updateSyncBadge("offline");
+      return false;
+    }
+    // No sobrescribir mientras hay cambios locales enviándose al servidor
+    if (this._isFlushing || this._writeQueue.length > 0) {
       return false;
     }
     try {
-      const res = await fetch(`${url}?action=getAll`, { method: "GET" });
+      const res = await fetch(`${url}?action=getAll&_t=${Date.now()}`, { method: "GET" });
       const data = await res.json();
       if (data && data.ok) {
-        if (Array.isArray(data.Movimientos)) this.state.Movimientos = data.Movimientos;
-        if (Array.isArray(data.Medios_Pago) && data.Medios_Pago.length) this.state.Medios_Pago = data.Medios_Pago;
-        if (Array.isArray(data.Prestamos)) this.state.Prestamos = data.Prestamos;
-        if (Array.isArray(data.Tarjetas_Credito)) this.state.Tarjetas_Credito = data.Tarjetas_Credito;
-        if (Array.isArray(data.Compras_TC)) this.state.Compras_TC = data.Compras_TC;
-        if (Array.isArray(data.Categorias) && data.Categorias.length) this.state.Categorias = data.Categorias;
-        if (Array.isArray(data.Fijos_Plantilla)) this.state.Fijos_Plantilla = data.Fijos_Plantilla;
-        if (Array.isArray(data.Pagos_Mes)) this.state.Pagos_Mes = data.Pagos_Mes;
+        const nextState = {
+          Movimientos: Array.isArray(data.Movimientos) ? data.Movimientos : this.state.Movimientos,
+          Medios_Pago: (Array.isArray(data.Medios_Pago) && data.Medios_Pago.length) ? data.Medios_Pago : this.state.Medios_Pago,
+          Prestamos: Array.isArray(data.Prestamos) ? data.Prestamos : this.state.Prestamos,
+          Tarjetas_Credito: Array.isArray(data.Tarjetas_Credito) ? data.Tarjetas_Credito : this.state.Tarjetas_Credito,
+          Compras_TC: Array.isArray(data.Compras_TC) ? data.Compras_TC : this.state.Compras_TC,
+          Categorias: (Array.isArray(data.Categorias) && data.Categorias.length) ? data.Categorias : this.state.Categorias,
+          Fijos_Plantilla: Array.isArray(data.Fijos_Plantilla) ? data.Fijos_Plantilla : this.state.Fijos_Plantilla,
+          Pagos_Mes: Array.isArray(data.Pagos_Mes) ? data.Pagos_Mes : this.state.Pagos_Mes
+        };
 
-        this.saveLocal();
-        this.updateSyncBadge(true);
+        const nextHash = JSON.stringify(nextState);
+        const changed = nextHash !== this._lastSyncHash;
+
+        this.updateSyncBadge("online");
+
+        if (changed || !onlyIfChanged) {
+          this.state = nextState;
+          this._lastSyncHash = nextHash;
+          localStorage.setItem(LukaConfig.STORAGE_KEY, nextHash);
+          if (changed && typeof this._onRemoteChange === "function") {
+            this._onRemoteChange();
+          }
+        }
         return true;
       }
     } catch (err) {
       console.error("Error sincronizando con Google Sheets:", err);
-      this.updateSyncBadge(false);
+      this.updateSyncBadge("offline");
     }
     return false;
   },
 
-  async pushAction(action, sheet, payload) {
-    const url = this.getApiUrl();
-    if (!url) return { ok: true, localOnly: true };
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action, sheet, data: payload })
-      });
-      const json = await res.json();
-      this.updateSyncBadge(true);
-      return json;
-    } catch (err) {
-      console.error("Error enviando a Google Sheets:", err);
-      this.updateSyncBadge(false);
-      return { ok: false, error: err.message };
-    }
+  // Activa auto-refresco cada 15s y al volver a la pestaña/app
+  startAutoSync(onRemoteChange) {
+    this._onRemoteChange = onRemoteChange;
+    if (this._autoSyncTimer) clearInterval(this._autoSyncTimer);
+
+    this._autoSyncTimer = setInterval(() => {
+      if (!document.hidden && this.getApiUrl()) {
+        this.syncFromSheets(true);
+      }
+    }, 15000);
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && this.getApiUrl()) {
+        this.syncFromSheets(true);
+      }
+    });
   },
 
+  enqueueWrite(action, sheet, payload) {
+    const url = this.getApiUrl();
+    if (!url) return;
+    this._writeQueue.push({ action, sheet, data: payload });
+    this.flushQueue();
+  },
+
+  async flushQueue() {
+    if (this._isFlushing || this._writeQueue.length === 0) return;
+    const url = this.getApiUrl();
+    if (!url) return;
+
+    this._isFlushing = true;
+    this.updateSyncBadge("syncing");
+
+    while (this._writeQueue.length > 0) {
+      const job = this._writeQueue[0];
+      try {
+        await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(job)
+        });
+        this._writeQueue.shift();
+      } catch (err) {
+        console.error("Error enviando cambio a Google Sheets:", err);
+        this.updateSyncBadge("offline");
+        this._isFlushing = false;
+        return;
+      }
+    }
+
+    this._isFlushing = false;
+    this.updateSyncBadge("online");
+  },
+
+  // Actualización instantánea en pantalla (0ms) + envío en segundo plano
   async upsert(sheet, item) {
     const list = this.state[sheet];
     const idx = list.findIndex(x => String(x.ID) === String(item.ID));
@@ -112,40 +174,45 @@ window.LukaAPI = {
     if (idx >= 0) list[idx] = item;
     else list.unshift(item);
     this.saveLocal();
-    await this.pushAction(action, sheet, item);
+    this.enqueueWrite(action, sheet, item);
   },
 
   async upsertMany(sheet, items) {
     const list = this.state[sheet];
-    const actions = [];
     items.forEach(item => {
       const idx = list.findIndex(x => String(x.ID) === String(item.ID));
       const action = idx >= 0 ? "update" : "create";
       if (idx >= 0) list[idx] = item;
       else list.unshift(item);
-      actions.push({ action, item });
+      this.enqueueWrite(action, sheet, item);
     });
     this.saveLocal();
-    for (const { action, item } of actions) {
-      await this.pushAction(action, sheet, item);
-    }
   },
 
   async remove(sheet, id) {
     this.state[sheet] = this.state[sheet].filter(x => String(x.ID) !== String(id));
     this.saveLocal();
-    await this.pushAction("delete", sheet, { ID: id });
+    this.enqueueWrite("delete", sheet, { ID: id });
   },
 
-  updateSyncBadge(online) {
+  updateSyncBadge(status) {
+    // status: "online" | "syncing" | "offline"
     const d = document.getElementById("syncStatusDesktop");
     const m = document.getElementById("syncStatusMobile");
     if (d) {
-      d.className = `sync-badge ${online ? "online" : "offline"}`;
-      d.textContent = online ? "● Google Sheets Conectado" : "● Modo Local";
+      if (status === "syncing") {
+        d.className = "sync-badge offline";
+        d.textContent = "↻ Guardando en Sheets...";
+      } else if (status === "online") {
+        d.className = "sync-badge online";
+        d.textContent = "● Google Sheets Conectado";
+      } else {
+        d.className = "sync-badge offline";
+        d.textContent = "● Modo Local";
+      }
     }
     if (m) {
-      m.className = `sync-dot ${online ? "online" : "offline"}`;
+      m.className = `sync-dot ${status === "online" ? "online" : "offline"}`;
     }
   }
 };

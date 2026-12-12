@@ -4,7 +4,6 @@ window.LukaApp = {
     LukaAPI.loadLocal();
     LukaConfig.initMoneyInputs();
 
-    // Aplicar tema guardado
     const savedTheme = localStorage.getItem(LukaConfig.THEME_KEY) || "verde";
     this.applyTheme(savedTheme, false);
 
@@ -19,7 +18,6 @@ window.LukaApp = {
       document.getElementById(id).addEventListener("click", () => this.openConfigModal());
     });
 
-    // Pestañas dentro de Configuración
     document.querySelectorAll("[data-config-tab]").forEach(btn => {
       btn.addEventListener("click", () => this.switchConfigTab(btn.dataset.configTab));
     });
@@ -43,18 +41,21 @@ window.LukaApp = {
 
     this.renderAll();
 
+    // Activar auto-refresco cada 15s y al volver a la pestaña
+    LukaAPI.startAutoSync(() => {
+      this.renderAll();
+    });
+
     if (LukaAPI.getApiUrl()) {
       await this.syncNow(true);
     }
   },
 
-  // --- TEMAS E ÍCONOS ---
   applyTheme(themeId, notify = true) {
     const theme = LukaConfig.THEMES[themeId] || LukaConfig.THEMES.verde;
     document.documentElement.setAttribute("data-theme", theme.id);
     localStorage.setItem(LukaConfig.THEME_KEY, theme.id);
 
-    // Cambiar íconos SVG de toda la app según el tema
     document.querySelectorAll("[data-icon]").forEach(el => {
       const key = el.dataset.icon;
       if (theme.icons[key]) el.innerHTML = theme.icons[key];
@@ -83,7 +84,6 @@ window.LukaApp = {
     `).join("");
   },
 
-  // --- CONFIGURACIÓN (BD, CATEGORÍAS, TEMAS) ---
   openConfigModal(tab = "categorias") {
     document.getElementById("configApiUrl").value = LukaAPI.getApiUrl();
     this.resetCategoriaForm();
@@ -196,7 +196,7 @@ window.LukaApp = {
       if (!silent) this.toast("Configura primero la URL de Apps Script (⚙️)");
       return;
     }
-    const ok = await LukaAPI.syncFromSheets();
+    const ok = await LukaAPI.syncFromSheets(false);
     this.renderAll();
     if (!silent) this.toast(ok ? "Sincronizado con Google Sheets ✓" : "Error al conectar con Google Sheets");
   },
@@ -205,7 +205,13 @@ window.LukaApp = {
     const movs = LukaAPI.state.Movimientos;
     const ingresos = movs.filter(m => m.Tipo === "Ingreso").reduce((s, m) => s + (Number(m.Monto) || 0), 0);
     const gastos = movs.filter(m => m.Tipo === "Gasto").reduce((s, m) => s + (Number(m.Monto) || 0), 0);
-    const balance = ingresos - gastos;
+
+    // Sumar saldos iniciales de todos los medios de pago activos
+    const saldoInicialMedios = (LukaAPI.state.Medios_Pago || [])
+      .filter(m => String(m.Activo || "Sí").trim().toLowerCase() !== "no")
+      .reduce((s, m) => s + (Number(m.Saldo_Inicial) || 0), 0);
+
+    const balance = saldoInicialMedios + ingresos - gastos;
 
     const presActivos = LukaAPI.state.Prestamos.filter(p => LukaPrestamos.isActivo(p));
     const deudaPres = presActivos.reduce((s, p) => s + (Number(p.Saldo_Pendiente) || 0), 0);
@@ -218,6 +224,13 @@ window.LukaApp = {
     const fijosSummary = LukaFijos.getCurrentSummary();
 
     document.getElementById("kpiBalance").textContent = LukaConfig.formatCOP(balance);
+    const balSub = document.querySelector(".kpi-balance .kpi-sub");
+    if (balSub) {
+      balSub.textContent = saldoInicialMedios > 0
+        ? `Base medios (${LukaConfig.formatCOP(saldoInicialMedios)}) + Ingresos - Gastos`
+        : "Ingresos - Gastos";
+    }
+
     document.getElementById("kpiIngresos").textContent = LukaConfig.formatCOP(ingresos);
     document.getElementById("kpiGastos").textContent = LukaConfig.formatCOP(gastos);
     document.getElementById("kpiFijosPendientes").textContent = LukaConfig.formatCOP(fijosSummary.falta);
