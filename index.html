@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="verde">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -23,18 +23,18 @@
       </div>
 
       <nav class="side-nav">
-        <button class="nav-btn active" data-view="dashboard">📊 <span>Resumen</span></button>
-        <button class="nav-btn" data-view="fijos">📌 <span>Pagos Fijos</span></button>
-        <button class="nav-btn" data-view="movimientos">💸 <span>Movimientos</span></button>
-        <button class="nav-btn" data-view="prestamos">🏦 <span>Préstamos</span></button>
-        <button class="nav-btn" data-view="tarjetas">💳 <span>Tarjetas Crédito</span></button>
-        <button class="nav-btn" data-view="medios">👛 <span>Medios de Pago</span></button>
+        <button class="nav-btn active" data-view="dashboard"><span class="nav-icon" data-icon="dashboard"></span> <span>Resumen</span></button>
+        <button class="nav-btn" data-view="fijos"><span class="nav-icon" data-icon="fijos"></span> <span>Pagos Fijos</span></button>
+        <button class="nav-btn" data-view="movimientos"><span class="nav-icon" data-icon="movimientos"></span> <span>Movimientos</span></button>
+        <button class="nav-btn" data-view="prestamos"><span class="nav-icon" data-icon="prestamos"></span> <span>Préstamos</span></button>
+        <button class="nav-btn" data-view="tarjetas"><span class="nav-icon" data-icon="tarjetas"></span> <span>Tarjetas Crédito</span></button>
+        <button class="nav-btn" data-view="medios"><span class="nav-icon" data-icon="medios"></span> <span>Medios de Pago</span></button>
       </nav>
 
       <div class="sidebar-footer">
         <div id="syncStatusDesktop" class="sync-badge offline">● Modo Local</div>
-        <button class="btn btn-outline btn-sm" id="btnSyncDesktop">🔄 Sincronizar</button>
-        <button class="btn btn-ghost btn-sm" id="btnConfigDesktop">⚙️ Configurar BD</button>
+        <button class="btn btn-outline btn-sm" id="btnSyncDesktop"><span class="nav-icon nav-icon-sm" data-icon="sync"></span> Sincronizar</button>
+        <button class="btn btn-ghost btn-sm" id="btnConfigDesktop"><span class="nav-icon nav-icon-sm" data-icon="config"></span> Configuración</button>
       </div>
     </aside>
 
@@ -48,8 +48,8 @@
         </div>
         <div class="mobile-header-actions">
           <span id="syncStatusMobile" class="sync-dot offline" title="Estado de sincronización"></span>
-          <button class="icon-btn" id="btnSyncMobile" title="Sincronizar con Google Sheets">🔄</button>
-          <button class="icon-btn" id="btnConfigMobile" title="Configurar conexión Google Sheets">⚙️</button>
+          <button class="icon-btn" id="btnSyncMobile" title="Sincronizar con Google Sheets"><span class="nav-icon nav-icon-sm" data-icon="sync"></span></button>
+          <button class="icon-btn" id="btnConfigMobile" title="Configuración"><span class="nav-icon nav-icon-sm" data-icon="config"></span></button>
         </div>
       </header>
 
@@ -89,24 +89,24 @@
         <div class="two-col-grid">
           <div class="card">
             <div class="card-header">
-              <h3>Deudas y Compromisos</h3>
+              <h3>Deudas y Cuotas del Mes</h3>
             </div>
             <div class="debt-summary-list">
               <div class="debt-row">
-                <span>🏦 Saldo pendiente préstamos</span>
+                <span class="debt-row-label"><span class="nav-icon nav-icon-sm text-primary" data-icon="prestamos"></span> Saldo total préstamos</span>
                 <strong id="kpiDeudaPrestamos">$ 0</strong>
               </div>
               <div class="debt-row">
-                <span>💳 Total a pagar tarjetas (incl. manejo)</span>
+                <span class="debt-row-label"><span class="nav-icon nav-icon-sm text-primary" data-icon="tarjetas"></span> Saldo total tarjetas</span>
                 <strong id="kpiDeudaTC">$ 0</strong>
               </div>
               <div class="debt-row">
-                <span>📅 Cuota mensual préstamos</span>
-                <strong id="kpiCuotaPrestamos">$ 0</strong>
+                <span class="debt-row-label"><span class="nav-icon nav-icon-sm text-primary" data-icon="fijos"></span> Cuotas este mes — Préstamos</span>
+                <strong class="text-amber" id="kpiCuotaPrestamos">$ 0</strong>
               </div>
               <div class="debt-row">
-                <span>📌 Total a separar (Cuotas + Tarjetas)</span>
-                <strong class="text-amber" id="kpiCompromiso">$ 0</strong>
+                <span class="debt-row-label"><span class="nav-icon nav-icon-sm text-primary" data-icon="tarjetas"></span> Cuotas este mes — Tarjetas</span>
+                <strong class="text-amber" id="kpiCuotaMesTC">$ 0</strong>
               </div>
             </div>
           </div>
@@ -132,7 +132,7 @@
         </div>
       </section>
 
-      <!-- VIEW 2: PAGOS FIJOS / COMPROMISOS DEL MES -->
+      <!-- VIEW 2: PAGOS FIJOS -->
       <section id="view-fijos" class="view">
         <div class="view-header">
           <div>
@@ -251,7 +251,6 @@
           </div>
         </div>
 
-        <!-- Resumen agrupado por Entidad (ej. Addi con varias compras) -->
         <div id="prestamosEntidadesSection" class="card hidden">
           <div class="card-header">
             <h3>Resumen Mensual por Entidad (Pago Agrupado)</h3>
@@ -269,23 +268,23 @@
         <div class="view-header">
           <div>
             <h2>Tarjetas de Crédito</h2>
-            <p class="muted">Si hay gasto, la cuota de manejo se suma automáticamente dentro de la misma tarjeta</p>
+            <p class="muted">Registra tus compras en cuotas (nuevas o en curso) para ver solo lo que pagas este mes</p>
           </div>
           <button class="btn btn-primary" id="btnAddTarjeta">+ Nueva Tarjeta</button>
         </div>
 
         <div class="kpi-grid kpi-grid-3">
           <div class="kpi-card">
-            <span class="kpi-label">Cupo Total</span>
-            <strong class="kpi-value" id="tcCupoTotal">$ 0</strong>
+            <span class="kpi-label">Pago Este Mes (Cuotas + Manejo)</span>
+            <strong class="kpi-value text-amber" id="tcPagoMesTotal">$ 0</strong>
           </div>
           <div class="kpi-card">
-            <span class="kpi-label">Total a Pagar (incl. manejo)</span>
+            <span class="kpi-label">Deuda Total Usada</span>
             <strong class="kpi-value text-red" id="tcSaldoUsado">$ 0</strong>
           </div>
           <div class="kpi-card">
-            <span class="kpi-label">Cupo Disponible</span>
-            <strong class="kpi-value text-green" id="tcCupoDisponibleTotal">$ 0</strong>
+            <span class="kpi-label">Cupo Total</span>
+            <strong class="kpi-value" id="tcCupoTotal">$ 0</strong>
           </div>
         </div>
 
@@ -313,12 +312,12 @@
 
     <!-- Bottom Navigation Mobile -->
     <nav class="bottom-nav">
-      <button class="bnav-btn active" data-view="dashboard"><span>📊</span><small>Inicio</small></button>
-      <button class="bnav-btn" data-view="fijos"><span>📌</span><small>Fijos</small></button>
-      <button class="bnav-btn" data-view="movimientos"><span>💸</span><small>Gastos</small></button>
-      <button class="bnav-btn" data-view="prestamos"><span>🏦</span><small>Préstamos</small></button>
-      <button class="bnav-btn" data-view="tarjetas"><span>💳</span><small>Tarjetas</small></button>
-      <button class="bnav-btn" data-view="medios"><span>👛</span><small>Medios</small></button>
+      <button class="bnav-btn active" data-view="dashboard"><span class="nav-icon" data-icon="dashboard"></span><small>Inicio</small></button>
+      <button class="bnav-btn" data-view="fijos"><span class="nav-icon" data-icon="fijos"></span><small>Fijos</small></button>
+      <button class="bnav-btn" data-view="movimientos"><span class="nav-icon" data-icon="movimientos"></span><small>Gastos</small></button>
+      <button class="bnav-btn" data-view="prestamos"><span class="nav-icon" data-icon="prestamos"></span><small>Préstamos</small></button>
+      <button class="bnav-btn" data-view="tarjetas"><span class="nav-icon" data-icon="tarjetas"></span><small>Tarjetas</small></button>
+      <button class="bnav-btn" data-view="medios"><span class="nav-icon" data-icon="medios"></span><small>Medios</small></button>
     </nav>
   </div>
 
@@ -339,7 +338,7 @@
         <div class="form-row">
           <div class="field">
             <label>Monto (COP)</label>
-            <input type="number" id="movMonto" class="input" required min="1" step="any" placeholder="Ej: 45000" />
+            <input type="text" inputmode="numeric" id="movMonto" class="input money-input" required placeholder="Ej: 120.000" />
           </div>
           <div class="field">
             <label>Fecha</label>
@@ -396,7 +395,7 @@
           <label class="check-row"><input type="checkbox" id="npIncluirPlantilla" checked /> <span>Incluir mi <strong>Plantilla de Gastos Fijos</strong></span></label>
           <label class="check-row"><input type="checkbox" id="npIncluirPrestamos" checked /> <span>Traer cuotas de <strong>Préstamos Activos</strong></span></label>
           <label class="check-row" style="padding-left:22px;"><input type="checkbox" id="npAgruparPrestamos" checked /> <span>Agrupar compras de la misma entidad (ej. Addi en 1 solo pago)</span></label>
-          <label class="check-row"><input type="checkbox" id="npIncluirTC" checked /> <span>Traer saldo total a pagar de <strong>Tarjetas de Crédito</strong> (incl. manejo si hubo uso)</span></label>
+          <label class="check-row"><input type="checkbox" id="npIncluirTC" checked /> <span>Traer <strong>cuota de este mes</strong> de Tarjetas de Crédito (incl. manejo)</span></label>
         </div>
         <p class="muted">El mes anterior quedará guardado intacto en tu Historial.</p>
         <div class="modal-actions">
@@ -424,7 +423,7 @@
         <div class="form-row">
           <div class="field">
             <label>Valor Estimado (COP)</label>
-            <input type="number" id="pmValor" class="input" required min="0" step="any" placeholder="Ej: 150000" />
+            <input type="text" inputmode="numeric" id="pmValor" class="input money-input" required placeholder="Ej: 150.000" />
           </div>
           <div class="field">
             <label>Día límite (opcional)</label>
@@ -463,7 +462,7 @@
         <div class="form-row">
           <div class="field">
             <label>Valor Real Pagado (COP)</label>
-            <input type="number" id="pfValorReal" class="input" required min="0" step="any" />
+            <input type="text" inputmode="numeric" id="pfValorReal" class="input money-input" required />
           </div>
           <div class="field">
             <label>Fecha de Pago</label>
@@ -505,7 +504,7 @@
           </div>
           <div class="field">
             <label>Valor Estimado (COP)</label>
-            <input type="number" id="plValor" class="input" required min="0" step="any" placeholder="Ej: 85000" />
+            <input type="text" inputmode="numeric" id="plValor" class="input money-input" required placeholder="Ej: 85.000" />
           </div>
         </div>
         <div class="form-row form-row-3">
@@ -562,7 +561,7 @@
           </div>
           <div class="field">
             <label>Total Prestado (COP)</label>
-            <input type="number" id="presTotal" class="input" required min="1" step="any" placeholder="Ej: 2000000" />
+            <input type="text" inputmode="numeric" id="presTotal" class="input money-input" required placeholder="Ej: 2.000.000" />
           </div>
         </div>
 
@@ -581,7 +580,7 @@
           </div>
           <div class="field">
             <label>Cuota Mensual (COP)</label>
-            <input type="number" id="presCuotaMensual" class="input" min="0" step="any" placeholder="Auto o manual" />
+            <input type="text" inputmode="numeric" id="presCuotaMensual" class="input money-input" placeholder="Auto o manual" />
           </div>
         </div>
 
@@ -651,7 +650,7 @@
     </div>
   </div>
 
-  <!-- MODAL: PAGAR MES COMPLETO DE ENTIDAD (ej. Addi) -->
+  <!-- MODAL: PAGAR MES COMPLETO DE ENTIDAD -->
   <div id="modalPagarEntidad" class="modal hidden">
     <div class="modal-backdrop" onclick="LukaApp.closeModal('modalPagarEntidad')"></div>
     <div class="modal-box">
@@ -666,7 +665,7 @@
         <div class="form-row">
           <div class="field">
             <label>Valor Total Pagado (COP)</label>
-            <input type="number" id="peValorTotal" class="input" required min="1" step="any" />
+            <input type="text" inputmode="numeric" id="peValorTotal" class="input money-input" required />
           </div>
           <div class="field">
             <label>Fecha de Pago</label>
@@ -703,7 +702,7 @@
         <div class="form-row">
           <div class="field">
             <label>Valor real cobrado (COP)</label>
-            <input type="number" id="pcValorReal" class="input" required min="1" step="any" />
+            <input type="text" inputmode="numeric" id="pcValorReal" class="input money-input" required />
           </div>
           <div class="field">
             <label>Fecha de pago</label>
@@ -744,7 +743,7 @@
         <div class="form-row">
           <div class="field">
             <label>Monto a abonar (COP)</label>
-            <input type="number" id="abMonto" class="input" required min="1" step="any" placeholder="Ej: 500000" />
+            <input type="text" inputmode="numeric" id="abMonto" class="input money-input" required placeholder="Ej: 500.000" />
           </div>
           <div class="field">
             <label>Fecha del abono</label>
@@ -802,17 +801,17 @@
         <div class="form-row">
           <div class="field">
             <label>Cupo Total (COP)</label>
-            <input type="number" id="tcCupo" class="input" required min="0" step="any" placeholder="Ej: 3000000" />
+            <input type="text" inputmode="numeric" id="tcCupo" class="input money-input" required placeholder="Ej: 3.000.000" />
           </div>
           <div class="field">
-            <label>Saldo Usado en Compras (COP)</label>
-            <input type="number" id="tcSaldo" class="input" required min="0" step="any" value="0" />
+            <label>Saldo Directo (si no detallas cuotas)</label>
+            <input type="text" inputmode="numeric" id="tcSaldo" class="input money-input" value="0" />
           </div>
         </div>
         <div class="form-row">
           <div class="field">
             <label>Cuota Mensual / Manejo (COP)</label>
-            <input type="number" id="tcCuotaManejo" class="input" min="0" step="any" value="0" placeholder="Ej: 28000" />
+            <input type="text" inputmode="numeric" id="tcCuotaManejo" class="input money-input" value="0" placeholder="Ej: 28.000" />
           </div>
           <div class="field">
             <label>¿Cobra cuota de manejo si hay gasto?</label>
@@ -848,6 +847,63 @@
     </div>
   </div>
 
+  <!-- MODAL: COMPRAS Y CUOTAS DENTRO DE LA TARJETA DE CRÉDITO -->
+  <div id="modalComprasTC" class="modal hidden">
+    <div class="modal-backdrop" onclick="LukaApp.closeModal('modalComprasTC')"></div>
+    <div class="modal-box modal-lg">
+      <div class="modal-header">
+        <h3 id="modalComprasTCTitle">Compras en Cuotas</h3>
+        <button class="icon-btn" onclick="LukaApp.closeModal('modalComprasTC')">✕</button>
+      </div>
+
+      <div id="comprasTCSummary" class="calc-preview" style="margin-bottom:14px;"></div>
+
+      <form id="formCompraTC" class="form-stack" style="margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--border);">
+        <input type="hidden" id="ctcId" />
+        <div class="form-row">
+          <div class="field">
+            <label>Descripción de la compra</label>
+            <input type="text" id="ctcDesc" class="input" required placeholder="Ej: Celular, Llantas, Ropa..." />
+          </div>
+          <div class="field">
+            <label>Valor Total de la Compra (COP)</label>
+            <input type="text" inputmode="numeric" id="ctcValor" class="input money-input" required placeholder="Ej: 1.200.000" />
+          </div>
+        </div>
+        <div class="form-row form-row-3">
+          <div class="field">
+            <label>Cantidad de Cuotas</label>
+            <input type="number" id="ctcCuotas" class="input" required min="1" max="60" value="1" />
+          </div>
+          <div class="field">
+            <label>Cuotas Ya Pagadas</label>
+            <input type="number" id="ctcPagadas" class="input" min="0" value="0" />
+          </div>
+          <div class="field">
+            <label>Cuota Mensual (opcional)</label>
+            <input type="text" inputmode="numeric" id="ctcCuotaMensual" class="input money-input" placeholder="Auto o del extracto" />
+          </div>
+        </div>
+        <div class="calc-preview">
+          <div><span>Cuota Mensual:</span> <strong id="ctcPrevCuota">$ 0</strong></div>
+          <div><span>Cuotas Faltantes:</span> <strong id="ctcPrevRestantes">0</strong></div>
+          <div><span>Saldo Pendiente:</span> <strong id="ctcPrevSaldo">$ 0</strong></div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Fecha de compra</label>
+            <input type="date" id="ctcFecha" class="input" />
+          </div>
+          <div class="field" style="display:flex; align-items:flex-end; gap:8px;">
+            <button type="submit" id="btnSubmitCompraTC" class="btn btn-primary" style="flex:1;">+ Agregar Compra</button>
+          </div>
+        </div>
+      </form>
+
+      <div id="comprasTCList" class="list-container"></div>
+    </div>
+  </div>
+
   <!-- MODAL: MEDIO DE PAGO -->
   <div id="modalMedio" class="modal hidden">
     <div class="modal-backdrop" onclick="LukaApp.closeModal('modalMedio')"></div>
@@ -876,7 +932,7 @@
           </div>
           <div class="field">
             <label>Saldo Inicial (COP)</label>
-            <input type="number" id="mpSaldo" class="input" value="0" step="any" />
+            <input type="text" inputmode="numeric" id="mpSaldo" class="input money-input" value="0" />
           </div>
         </div>
         <div class="field">
@@ -891,25 +947,69 @@
     </div>
   </div>
 
-  <!-- MODAL: CONFIGURACIÓN GOOGLE SHEETS -->
+  <!-- MODAL: CONFIGURACIÓN (CATEGORÍAS, TEMAS Y BD) -->
   <div id="modalConfig" class="modal hidden">
     <div class="modal-backdrop" onclick="LukaApp.closeModal('modalConfig')"></div>
-    <div class="modal-box">
+    <div class="modal-box modal-lg">
       <div class="modal-header">
-        <h3>Conexión con Google Sheets</h3>
+        <h3>Configuración de LukaFlow</h3>
         <button class="icon-btn" onclick="LukaApp.closeModal('modalConfig')">✕</button>
       </div>
-      <form id="formConfig" class="form-stack">
-        <p class="muted">Pega la URL de tu aplicación web de Google Apps Script (archivo <code>backend/Code.js</code>) para sincronizar LukaFlow en tiempo real con <strong>LukaFlow_BD</strong> en tu Drive.</p>
-        <div class="field">
-          <label>URL del Web App (Apps Script)</label>
-          <input type="url" id="configApiUrl" class="input" placeholder="https://script.google.com/macros/s/.../exec" />
-        </div>
-        <div class="modal-actions">
-          <button type="button" class="btn btn-ghost" onclick="LukaApp.closeModal('modalConfig')">Cerrar</button>
-          <button type="submit" class="btn btn-primary">Guardar y Conectar</button>
-        </div>
-      </form>
+
+      <div class="modal-tabs">
+        <button type="button" class="tab-btn active" data-config-tab="categorias">🏷️ Categorías</button>
+        <button type="button" class="tab-btn" data-config-tab="temas">🎨 Temas e Íconos</button>
+        <button type="button" class="tab-btn" data-config-tab="bd">☁️ Google Sheets</button>
+      </div>
+
+      <!-- TAB 1: CATEGORÍAS -->
+      <div id="tab-categorias" class="tab-panel active">
+        <form id="formCategoria" class="form-stack" style="margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid var(--border);">
+          <input type="hidden" id="catId" />
+          <div class="form-row form-row-3">
+            <div class="field">
+              <label>Nombre</label>
+              <input type="text" id="catNombre" class="input" required placeholder="Ej: Gimnasio, Didi..." />
+            </div>
+            <div class="field">
+              <label>Tipo</label>
+              <select id="catTipo" class="input">
+                <option value="Gasto">Gasto</option>
+                <option value="Ingreso">Ingreso</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Ícono (Emoji)</label>
+              <input type="text" id="catIcono" class="input" placeholder="Ej: 🏋️" maxlength="4" />
+            </div>
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:8px;">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="LukaApp.resetCategoriaForm()">Limpiar</button>
+            <button type="submit" id="btnSaveCat" class="btn btn-primary btn-sm">+ Agregar</button>
+          </div>
+        </form>
+        <div id="categoriasConfigList" class="list-container"></div>
+      </div>
+
+      <!-- TAB 2: TEMAS -->
+      <div id="tab-temas" class="tab-panel">
+        <p class="muted" style="margin-bottom:10px;">Elige tu paleta favorita. Cada tema cambia los colores principales y también el estilo de los íconos de toda la app:</p>
+        <div id="themesGrid" class="theme-grid"></div>
+      </div>
+
+      <!-- TAB 3: GOOGLE SHEETS -->
+      <div id="tab-bd" class="tab-panel">
+        <form id="formConfig" class="form-stack">
+          <p class="muted">URL de tu aplicación web de Google Apps Script (<code>backend/Code.js</code>) conectada con <strong>LukaFlow_BD</strong>.</p>
+          <div class="field">
+            <label>URL del Web App (Apps Script)</label>
+            <input type="url" id="configApiUrl" class="input" placeholder="https://script.google.com/macros/s/.../exec" />
+          </div>
+          <div class="modal-actions">
+            <button type="submit" class="btn btn-primary">Guardar y Sincronizar</button>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 

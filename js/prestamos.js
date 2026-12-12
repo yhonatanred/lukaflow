@@ -1,4 +1,4 @@
-// js/prestamos.js — Módulo de Préstamos (Agrupación por Entidad, Cuota variable y Abonos a Capital)
+// js/prestamos.js — Módulo de Préstamos (Agrupación por Entidad, Cuota variable, Abonos y separador COP)
 window.LukaPrestamos = {
   init() {
     document.getElementById("btnAddPrestamo").addEventListener("click", () => this.openForm());
@@ -24,7 +24,7 @@ window.LukaPrestamos = {
       const [rate, type] = e.target.value.split("|");
       document.getElementById("presTipoTasa").value = type;
       document.getElementById("presTasaInput").value = rate;
-      document.getElementById("presCuotaMensual").value = "";
+      LukaConfig.setMoneyValue("presCuotaMensual", "");
       this.updatePreview();
     });
 
@@ -87,10 +87,10 @@ window.LukaPrestamos = {
 
   calculate() {
     const modalidad = document.getElementById("presModalidad").value;
-    const total = Number(document.getElementById("presTotal").value) || 0;
+    const total = LukaConfig.getMoneyValue("presTotal");
     const cuotas = Math.max(1, Number(document.getElementById("presCuotas").value) || 1);
     const pagadas = Math.min(cuotas, Math.max(0, Number(document.getElementById("presPagadas").value) || 0));
-    const cuotaInput = Number(document.getElementById("presCuotaMensual").value) || 0;
+    const cuotaInput = LukaConfig.getMoneyValue("presCuotaMensual");
     const tipoTasa = document.getElementById("presTipoTasa").value;
     const tasaRaw = document.getElementById("presTasaInput").value;
     const hasTasa = tasaRaw !== "" && !isNaN(Number(tasaRaw));
@@ -175,10 +175,10 @@ window.LukaPrestamos = {
       document.getElementById("presNombre").value = prestamo.Nombre || "";
       document.getElementById("presModalidad").value = prestamo.Modalidad || "Banco";
       document.getElementById("presEntidad").value = prestamo.Entidad_Persona || "";
-      document.getElementById("presTotal").value = prestamo.Total_Prestado || 0;
+      LukaConfig.setMoneyValue("presTotal", prestamo.Total_Prestado || 0);
       document.getElementById("presCuotas").value = prestamo.Cantidad_Cuotas || 1;
       document.getElementById("presPagadas").value = prestamo.Cuotas_Pagadas || 0;
-      document.getElementById("presCuotaMensual").value = prestamo.Cuota_Mensual || "";
+      LukaConfig.setMoneyValue("presCuotaMensual", prestamo.Cuota_Mensual || "");
       document.getElementById("presTipoTasa").value = "MV";
       document.getElementById("presTasaInput").value = prestamo.Tasa_Mensual_Pct ?? "";
       document.getElementById("presFechaInicio").value = prestamo.Fecha_Inicio || LukaConfig.todayISO();
@@ -197,6 +197,10 @@ window.LukaPrestamos = {
   async handleSubmit(e) {
     e.preventDefault();
     const c = this.calculate();
+    if (c.total <= 0) {
+      LukaApp.toast("Ingresa el total prestado");
+      return;
+    }
     const estado = c.pagadas >= c.cuotas ? "Pagado" : document.getElementById("presEstado").value;
 
     const item = {
@@ -235,7 +239,6 @@ window.LukaPrestamos = {
     document.getElementById(selectId).innerHTML = opts.map(o => `<option value="${o.value}">${o.label}</option>`).join("");
   },
 
-  // --- PAGAR MES COMPLETO DE UNA ENTIDAD (ej. todas las compras de Addi en 1 pago) ---
   openPagarEntidadModal(entidad) {
     const group = this.getGroupedByEntity().find(g => g.entidad === entidad);
     if (!group) return;
@@ -245,7 +248,7 @@ window.LukaPrestamos = {
     document.getElementById("peDetalleList").innerHTML = group.items
       .map(p => `<div class="muted">• ${p.Nombre} (cuota ${(Number(p.Cuotas_Pagadas)||0)+1}/${p.Cantidad_Cuotas}): <strong>${LukaConfig.formatCOP(p.Cuota_Mensual)}</strong></div>`)
       .join("");
-    document.getElementById("peValorTotal").value = Math.round(group.cuotaTotal);
+    LukaConfig.setMoneyValue("peValorTotal", Math.round(group.cuotaTotal));
     document.getElementById("peFecha").value = LukaConfig.todayISO();
     document.getElementById("peCrearMovimiento").checked = true;
     this.populateMediosSelect("peMedio");
@@ -259,7 +262,7 @@ window.LukaPrestamos = {
     const group = this.getGroupedByEntity().find(g => g.entidad === entidad);
     if (!group) return;
 
-    const valorTotal = Number(document.getElementById("peValorTotal").value) || 0;
+    const valorTotal = LukaConfig.getMoneyValue("peValorTotal");
     const fecha = document.getElementById("peFecha").value || LukaConfig.todayISO();
     const medio = document.getElementById("peMedio").value;
     const crearMov = document.getElementById("peCrearMovimiento").checked;
@@ -293,24 +296,12 @@ window.LukaPrestamos = {
         Cuotas: 1,
         Notas: `Pago agrupado ${entidad}`
       });
-
-      if (medio.startsWith("TC:")) {
-        const tcNombre = medio.replace("TC:", "");
-        const tc = LukaAPI.state.Tarjetas_Credito.find(t => t.Nombre === tcNombre);
-        if (tc) {
-          await LukaAPI.upsert("Tarjetas_Credito", {
-            ...tc,
-            Saldo_Usado: (Number(tc.Saldo_Usado) || 0) + valorTotal
-          });
-        }
-      }
     }
 
     LukaApp.renderAll();
     LukaApp.toast(`Pago mensual de ${entidad} aplicado (${updates.length} cuotas) ✓`);
   },
 
-  // --- PAGAR CUOTA INDIVIDUAL ---
   openPagarCuotaModal(id) {
     const p = LukaAPI.state.Prestamos.find(x => x.ID === id);
     if (!p) return;
@@ -318,7 +309,7 @@ window.LukaPrestamos = {
     const cuotaSig = Math.min(Number(p.Cantidad_Cuotas), (Number(p.Cuotas_Pagadas) || 0) + 1);
     document.getElementById("pcId").value = p.ID;
     document.getElementById("pcInfoLabel").textContent = `${p.Nombre} — Cuota ${cuotaSig} de ${p.Cantidad_Cuotas}`;
-    document.getElementById("pcValorReal").value = Number(p.Cuota_Mensual) || 0;
+    LukaConfig.setMoneyValue("pcValorReal", Number(p.Cuota_Mensual) || 0);
     document.getElementById("pcFecha").value = LukaConfig.todayISO();
     document.getElementById("pcActualizarCuotaBase").checked = false;
     document.getElementById("pcCrearMovimiento").checked = true;
@@ -333,7 +324,7 @@ window.LukaPrestamos = {
     const p = LukaAPI.state.Prestamos.find(x => x.ID === id);
     if (!p) return;
 
-    const valorReal = Number(document.getElementById("pcValorReal").value) || 0;
+    const valorReal = LukaConfig.getMoneyValue("pcValorReal");
     const fecha = document.getElementById("pcFecha").value || LukaConfig.todayISO();
     const medio = document.getElementById("pcMedio").value;
     const actualizarBase = document.getElementById("pcActualizarCuotaBase").checked;
@@ -368,17 +359,6 @@ window.LukaPrestamos = {
         Cuotas: 1,
         Notas: p.Modalidad
       });
-
-      if (medio.startsWith("TC:")) {
-        const tcNombre = medio.replace("TC:", "");
-        const tc = LukaAPI.state.Tarjetas_Credito.find(t => t.Nombre === tcNombre);
-        if (tc) {
-          await LukaAPI.upsert("Tarjetas_Credito", {
-            ...tc,
-            Saldo_Usado: (Number(tc.Saldo_Usado) || 0) + valorReal
-          });
-        }
-      }
     }
 
     LukaApp.closeModal("modalPagarCuota");
@@ -386,7 +366,6 @@ window.LukaPrestamos = {
     LukaApp.toast(`Cuota ${pagadas}/${p.Cantidad_Cuotas} registrada (${LukaConfig.formatCOP(valorReal)})`);
   },
 
-  // --- ABONO EXTRAORDINARIO A CAPITAL ---
   openAbonarModal(id) {
     const p = LukaAPI.state.Prestamos.find(x => x.ID === id);
     if (!p) return;
@@ -441,7 +420,7 @@ window.LukaPrestamos = {
     const p = LukaAPI.state.Prestamos.find(x => x.ID === id);
     if (!p) return;
 
-    const monto = Number(document.getElementById("abMonto").value) || 0;
+    const monto = LukaConfig.getMoneyValue("abMonto");
     const tipo = document.getElementById("abTipo").value;
     const res = this.computeAbono(p, monto, tipo);
 
@@ -456,7 +435,7 @@ window.LukaPrestamos = {
     const p = LukaAPI.state.Prestamos.find(x => x.ID === id);
     if (!p) return;
 
-    const monto = Number(document.getElementById("abMonto").value) || 0;
+    const monto = LukaConfig.getMoneyValue("abMonto");
     if (monto <= 0) return;
 
     const tipo = document.getElementById("abTipo").value;
@@ -490,17 +469,6 @@ window.LukaPrestamos = {
         Cuotas: 1,
         Notas: tipo === "reducir_plazo" ? "Reducción de plazo" : "Reducción de cuota"
       });
-
-      if (medio.startsWith("TC:")) {
-        const tcNombre = medio.replace("TC:", "");
-        const tc = LukaAPI.state.Tarjetas_Credito.find(t => t.Nombre === tcNombre);
-        if (tc) {
-          await LukaAPI.upsert("Tarjetas_Credito", {
-            ...tc,
-            Saldo_Usado: (Number(tc.Saldo_Usado) || 0) + monto
-          });
-        }
-      }
     }
 
     LukaApp.closeModal("modalAbonarPrestamo");
@@ -533,7 +501,6 @@ window.LukaPrestamos = {
     document.getElementById("prestamosTotalCuota").textContent = LukaConfig.formatCOP(totalCuota);
     document.getElementById("prestamosActivosCount").textContent = activos.length;
 
-    // Resumen Agrupado por Entidad (ej: Addi con múltiples compras)
     const groups = this.getGroupedByEntity();
     const entSection = document.getElementById("prestamosEntidadesSection");
     const entList = document.getElementById("prestamosEntidadesList");

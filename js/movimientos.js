@@ -14,7 +14,6 @@ window.LukaMovimientos = {
       document.getElementById(id).addEventListener("change", () => this.renderMovimientos());
     });
 
-    // Medios de Pago
     document.getElementById("btnAddMedio").addEventListener("click", () => this.openMedioForm());
     document.getElementById("formMedio").addEventListener("submit", (e) => this.handleMedioSubmit(e));
   },
@@ -28,8 +27,8 @@ window.LukaMovimientos = {
   },
 
   populateMediosDropdowns() {
-    const medios = LukaAPI.state.Medios_Pago.filter(m => m.Activo !== "No");
-    const tarjetas = LukaAPI.state.Tarjetas_Credito.filter(t => t.Activa !== "No");
+    const medios = LukaAPI.state.Medios_Pago.filter(m => String(m.Activo || "Sí").trim().toLowerCase() !== "no");
+    const tarjetas = LukaAPI.state.Tarjetas_Credito.filter(t => String(t.Activa || "Sí").trim().toLowerCase() !== "no");
 
     const options = [
       ...medios.map(m => ({ label: `👛 ${m.Nombre} (${m.Tipo})`, value: m.Nombre })),
@@ -57,7 +56,7 @@ window.LukaMovimientos = {
     this.populateCategorias(mov ? mov.Categoria : "");
 
     if (mov) {
-      document.getElementById("movMonto").value = mov.Monto || 0;
+      LukaConfig.setMoneyValue("movMonto", mov.Monto || 0);
       document.getElementById("movFecha").value = mov.Fecha || LukaConfig.todayISO();
       document.getElementById("movMedio").value = mov.Medio_Pago || "";
       document.getElementById("movDescripcion").value = mov.Descripcion || "";
@@ -76,31 +75,58 @@ window.LukaMovimientos = {
     const isNew = !document.getElementById("movId").value;
     const tipo = document.querySelector('input[name="movTipo"]:checked').value;
     const medio = document.getElementById("movMedio").value;
-    const monto = Number(document.getElementById("movMonto").value) || 0;
+    const monto = LukaConfig.getMoneyValue("movMonto");
+    const cuotas = Math.max(1, Number(document.getElementById("movCuotas").value) || 1);
+    const fecha = document.getElementById("movFecha").value || LukaConfig.todayISO();
+    const desc = document.getElementById("movDescripcion").value.trim();
+
+    if (monto <= 0) {
+      LukaApp.toast("Ingresa un monto mayor a 0");
+      return;
+    }
 
     const item = {
       ID: document.getElementById("movId").value || LukaConfig.genId("MOV"),
-      Fecha: document.getElementById("movFecha").value || LukaConfig.todayISO(),
+      Fecha: fecha,
       Tipo: tipo,
       Categoria: document.getElementById("movCategoria").value,
-      Descripcion: document.getElementById("movDescripcion").value.trim(),
+      Descripcion: desc,
       Medio_Pago: medio,
       Monto: monto,
-      Cuotas: Number(document.getElementById("movCuotas").value) || 1,
+      Cuotas: cuotas,
       Notas: document.getElementById("movNotas").value.trim()
     };
 
     await LukaAPI.upsert("Movimientos", item);
 
-    // Si es un gasto nuevo pagado con Tarjeta de Crédito registrada, sumar automáticamente al Saldo Usado
+    // Si es un gasto nuevo pagado con Tarjeta de Crédito registrada
     if (isNew && tipo === "Gasto" && medio.startsWith("TC:")) {
       const tcNombre = medio.replace("TC:", "");
       const tc = LukaAPI.state.Tarjetas_Credito.find(t => t.Nombre === tcNombre);
       if (tc) {
-        await LukaAPI.upsert("Tarjetas_Credito", {
-          ...tc,
-          Saldo_Usado: (Number(tc.Saldo_Usado) || 0) + monto
-        });
+        if (cuotas > 1 || LukaTarjetas.getComprasActivas(tc.ID).length > 0) {
+          // Registrar como compra en cuotas dentro de la tarjeta
+          await LukaAPI.upsert("Compras_TC", {
+            ID: LukaConfig.genId("CTC"),
+            Tarjeta_ID: tc.ID,
+            Tarjeta_Nombre: tc.Nombre,
+            Descripcion: desc,
+            Valor_Total: monto,
+            Cantidad_Cuotas: cuotas,
+            Cuotas_Pagadas: 0,
+            Cuota_Mensual: Math.round(monto / cuotas),
+            Saldo_Pendiente: monto,
+            Fecha_Compra: fecha,
+            Estado: "Activo",
+            Notas: "Desde Movimientos"
+          });
+          await LukaTarjetas.syncCardSaldoFromCompras(tc.ID);
+        } else {
+          await LukaAPI.upsert("Tarjetas_Credito", {
+            ...tc,
+            Saldo_Usado: (Number(tc.Saldo_Usado) || 0) + monto
+          });
+        }
       }
     }
 
@@ -166,14 +192,13 @@ window.LukaMovimientos = {
     container.innerHTML = filtered.map(m => this.renderRow(m)).join("");
   },
 
-  // --- MEDIOS DE PAGO ---
   openMedioForm(mp = null) {
     document.getElementById("formMedio").reset();
     document.getElementById("mpId").value = mp ? mp.ID : "";
     if (mp) {
       document.getElementById("mpNombre").value = mp.Nombre || "";
       document.getElementById("mpTipo").value = mp.Tipo || "Efectivo";
-      document.getElementById("mpSaldo").value = mp.Saldo_Inicial || 0;
+      LukaConfig.setMoneyValue("mpSaldo", mp.Saldo_Inicial || 0);
       document.getElementById("mpNotas").value = mp.Notas || "";
     }
     LukaApp.openModal("modalMedio");
@@ -185,7 +210,7 @@ window.LukaMovimientos = {
       ID: document.getElementById("mpId").value || LukaConfig.genId("MP"),
       Nombre: document.getElementById("mpNombre").value.trim(),
       Tipo: document.getElementById("mpTipo").value,
-      Saldo_Inicial: Number(document.getElementById("mpSaldo").value) || 0,
+      Saldo_Inicial: LukaConfig.getMoneyValue("mpSaldo"),
       Activo: "Sí",
       Notas: document.getElementById("mpNotas").value.trim()
     };
@@ -211,7 +236,6 @@ window.LukaMovimientos = {
     }
 
     container.innerHTML = medios.map(m => {
-      // Calcular saldo estimado con movimientos
       const movs = LukaAPI.state.Movimientos.filter(x => x.Medio_Pago === m.Nombre);
       const delta = movs.reduce((acc, x) => acc + (x.Tipo === "Ingreso" ? Number(x.Monto) : -Number(x.Monto)), 0);
       const saldoActual = (Number(m.Saldo_Inicial) || 0) + delta;

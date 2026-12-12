@@ -1,7 +1,7 @@
 /**
  * LukaFlow — Backend Google Apps Script para conectar con LukaFlow_BD
- * Incluye soporte para Movimientos, Medios_Pago, Prestamos, Tarjetas_Credito,
- * Categorias, Fijos_Plantilla y Pagos_Mes.
+ * Hojas soportadas: Movimientos, Medios_Pago, Prestamos, Tarjetas_Credito,
+ * Compras_TC, Categorias, Fijos_Plantilla y Pagos_Mes.
  */
 
 const SHEETS = [
@@ -9,6 +9,7 @@ const SHEETS = [
   "Medios_Pago",
   "Prestamos",
   "Tarjetas_Credito",
+  "Compras_TC",
   "Categorias",
   "Fijos_Plantilla",
   "Pagos_Mes"

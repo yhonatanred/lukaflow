@@ -41,14 +41,13 @@ window.LukaFijos = {
     const sugerido = mesActual.charAt(0).toUpperCase() + mesActual.slice(1);
     document.getElementById("npNombre").value = sugerido;
 
-    // Mostrar conteo en vivo de qué se va a importar
     const cPlantilla = LukaAPI.state.Fijos_Plantilla.filter(x => String(x.Activo || "Sí").trim().toLowerCase() !== "no").length;
     const cPrestamos = LukaAPI.state.Prestamos.filter(p => LukaPrestamos.isActivo(p)).length;
-    const cTarjetas = LukaAPI.state.Tarjetas_Credito.filter(t => String(t.Activa || "Sí").trim().toLowerCase() !== "no" && LukaTarjetas.getTotalAPagar(t) > 0).length;
+    const cTarjetas = LukaAPI.state.Tarjetas_Credito.filter(t => String(t.Activa || "Sí").trim().toLowerCase() !== "no" && LukaTarjetas.getPagoMensual(t) > 0).length;
 
     const info = document.getElementById("npResumenImport");
     if (info) {
-      info.textContent = `Se encontraron: ${cPlantilla} en Plantilla, ${cPrestamos} préstamo(s) activo(s) y ${cTarjetas} tarjeta(s) con saldo a pagar.`;
+      info.textContent = `Se encontraron: ${cPlantilla} en Plantilla, ${cPrestamos} préstamo(s) activo(s) y ${cTarjetas} tarjeta(s) con cuota este mes.`;
     }
     LukaApp.openModal("modalNuevoPeriodo");
   },
@@ -65,7 +64,6 @@ window.LukaFijos = {
 
     const nuevos = [];
 
-    // 1. Plantilla de gastos fijos
     if (incPlantilla) {
       LukaAPI.state.Fijos_Plantilla
         .filter(x => String(x.Activo || "Sí").trim().toLowerCase() !== "no")
@@ -87,7 +85,6 @@ window.LukaFijos = {
         });
     }
 
-    // 2. Préstamos activos (agrupados por entidad o individuales)
     if (incPrestamos) {
       if (agruparEntidad) {
         const grupos = LukaPrestamos.getGroupedByEntity();
@@ -147,13 +144,13 @@ window.LukaFijos = {
       }
     }
 
-    // 3. Tarjetas de Crédito con saldo a pagar (ya incluye cuota de manejo si hubo uso)
+    // Tarjetas de Crédito: trae el PAGO MENSUAL real (cuotas de este mes + manejo si hubo uso)
     if (incTC) {
       LukaAPI.state.Tarjetas_Credito
         .filter(t => String(t.Activa || "Sí").trim().toLowerCase() !== "no")
         .forEach(t => {
-          const totalTC = LukaTarjetas.getTotalAPagar(t);
-          if (totalTC > 0) {
+          const pagoMesTC = LukaTarjetas.getPagoMensual(t);
+          if (pagoMesTC > 0) {
             const manejo = LukaTarjetas.getCuotaManejoAplicable(t);
             nuevos.push({
               ID: LukaConfig.genId("PM"),
@@ -161,7 +158,7 @@ window.LukaFijos = {
               Nombre: `Pago Tarjeta ${t.Nombre}`,
               Origen: "Tarjeta",
               Categoria: "Pago Tarjeta Crédito",
-              Valor_Estimado: Math.round(totalTC),
+              Valor_Estimado: Math.round(pagoMesTC),
               Valor_Pagado: 0,
               Dia_Limite: t.Dia_Pago || "",
               Estado: "Pendiente",
@@ -182,7 +179,6 @@ window.LukaFijos = {
       return;
     }
 
-    // Renderizar de inmediato y sincronizar en lote
     LukaAPI.upsertMany("Pagos_Mes", nuevos).then(() => LukaApp.renderAll());
     LukaApp.renderAll();
     LukaApp.toast(`Período "${periodo}" generado (${nuevos.length} pagos) ✓`);
@@ -202,7 +198,7 @@ window.LukaFijos = {
 
     if (item) {
       document.getElementById("pmNombre").value = item.Nombre || "";
-      document.getElementById("pmValor").value = item.Valor_Estimado || 0;
+      LukaConfig.setMoneyValue("pmValor", item.Valor_Estimado || 0);
       document.getElementById("pmDia").value = item.Dia_Limite || "";
       document.getElementById("pmNotas").value = item.Notas || "";
     }
@@ -220,7 +216,7 @@ window.LukaFijos = {
       Nombre: document.getElementById("pmNombre").value.trim(),
       Origen: existing ? existing.Origen : "Puntual",
       Categoria: document.getElementById("pmCategoria").value,
-      Valor_Estimado: Number(document.getElementById("pmValor").value) || 0,
+      Valor_Estimado: LukaConfig.getMoneyValue("pmValor"),
       Valor_Pagado: existing ? existing.Valor_Pagado : 0,
       Dia_Limite: Number(document.getElementById("pmDia").value) || "",
       Estado: existing ? existing.Estado : "Pendiente",
@@ -241,10 +237,9 @@ window.LukaFijos = {
 
     document.getElementById("pfId").value = item.ID;
     document.getElementById("pfConceptoLabel").textContent = `${item.Nombre} (${item.Periodo})`;
-    document.getElementById("pfValorReal").value = item.Valor_Estimado || 0;
+    LukaConfig.setMoneyValue("pfValorReal", item.Valor_Estimado || 0);
     document.getElementById("pfFecha").value = LukaConfig.todayISO();
-    // Para tarjetas, desmarcar por defecto si ya se registraron compras una por una (el usuario puede marcarlo si desea)
-    document.getElementById("pfCrearMovimiento").checked = item.Origen !== "Tarjeta";
+    document.getElementById("pfCrearMovimiento").checked = true;
 
     const medios = LukaAPI.state.Medios_Pago.filter(m => String(m.Activo || "Sí").trim().toLowerCase() !== "no");
     const tarjetas = LukaAPI.state.Tarjetas_Credito.filter(t => String(t.Activa || "Sí").trim().toLowerCase() !== "no");
@@ -263,7 +258,7 @@ window.LukaFijos = {
     const item = LukaAPI.state.Pagos_Mes.find(x => x.ID === id);
     if (!item) return;
 
-    const valorReal = Number(document.getElementById("pfValorReal").value) || 0;
+    const valorReal = LukaConfig.getMoneyValue("pfValorReal");
     const fecha = document.getElementById("pfFecha").value || LukaConfig.todayISO();
     const medio = document.getElementById("pfMedio").value;
     const crearMov = document.getElementById("pfCrearMovimiento").checked;
@@ -275,20 +270,6 @@ window.LukaFijos = {
       Fecha_Pago: fecha,
       Medio_Pago: medio
     });
-
-    // Si es un pago de Tarjeta de Crédito, descontar automáticamente del saldo usado de esa tarjeta
-    if (item.Origen === "Tarjeta" && item.Nombre.startsWith("Pago Tarjeta ")) {
-      const tcNombre = item.Nombre.replace("Pago Tarjeta ", "").trim();
-      const tc = LukaAPI.state.Tarjetas_Credito.find(t => t.Nombre === tcNombre);
-      if (tc) {
-        const totalTC = LukaTarjetas.getTotalAPagar(tc);
-        const manejo = LukaTarjetas.getCuotaManejoAplicable(tc);
-        const nuevoSaldo = valorReal >= totalTC
-          ? 0
-          : Math.max(0, (Number(tc.Saldo_Usado) || 0) - Math.max(0, valorReal - manejo));
-        await LukaAPI.upsert("Tarjetas_Credito", { ...tc, Saldo_Usado: Math.round(nuevoSaldo) });
-      }
-    }
 
     if (crearMov) {
       await LukaAPI.upsert("Movimientos", {
@@ -302,17 +283,6 @@ window.LukaFijos = {
         Cuotas: 1,
         Notas: `Pago fijo • ${item.Origen}`
       });
-
-      if (medio.startsWith("TC:")) {
-        const tcNombre = medio.replace("TC:", "");
-        const tc = LukaAPI.state.Tarjetas_Credito.find(t => t.Nombre === tcNombre);
-        if (tc) {
-          await LukaAPI.upsert("Tarjetas_Credito", {
-            ...tc,
-            Saldo_Usado: (Number(tc.Saldo_Usado) || 0) + valorReal
-          });
-        }
-      }
     }
 
     LukaApp.closeModal("modalPagarFijo");
@@ -355,7 +325,7 @@ window.LukaFijos = {
       ID: document.getElementById("plId").value || LukaConfig.genId("FIJ"),
       Nombre: document.getElementById("plNombre").value.trim(),
       Categoria: document.getElementById("plCategoria").value,
-      Valor_Estimado: Number(document.getElementById("plValor").value) || 0,
+      Valor_Estimado: LukaConfig.getMoneyValue("plValor"),
       Dia_Limite: Number(document.getElementById("plDia").value) || "",
       Activo: "Sí",
       Notas: ""

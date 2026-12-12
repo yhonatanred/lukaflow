@@ -5,6 +5,7 @@ window.LukaAPI = {
     Medios_Pago: [],
     Prestamos: [],
     Tarjetas_Credito: [],
+    Compras_TC: [],
     Categorias: [],
     Fijos_Plantilla: [],
     Pagos_Mes: []
@@ -28,6 +29,7 @@ window.LukaAPI = {
           Medios_Pago: parsed.Medios_Pago?.length ? parsed.Medios_Pago : [...LukaConfig.DEFAULT_MEDIOS_PAGO],
           Prestamos: parsed.Prestamos || [],
           Tarjetas_Credito: parsed.Tarjetas_Credito || [],
+          Compras_TC: parsed.Compras_TC || [],
           Categorias: parsed.Categorias?.length ? parsed.Categorias : [...LukaConfig.DEFAULT_CATEGORIAS],
           Fijos_Plantilla: parsed.Fijos_Plantilla || [],
           Pagos_Mes: parsed.Pagos_Mes || []
@@ -42,6 +44,7 @@ window.LukaAPI = {
       Medios_Pago: [...LukaConfig.DEFAULT_MEDIOS_PAGO],
       Prestamos: [],
       Tarjetas_Credito: [],
+      Compras_TC: [],
       Categorias: [...LukaConfig.DEFAULT_CATEGORIAS],
       Fijos_Plantilla: [],
       Pagos_Mes: []
@@ -67,8 +70,8 @@ window.LukaAPI = {
         if (Array.isArray(data.Medios_Pago) && data.Medios_Pago.length) this.state.Medios_Pago = data.Medios_Pago;
         if (Array.isArray(data.Prestamos)) this.state.Prestamos = data.Prestamos;
         if (Array.isArray(data.Tarjetas_Credito)) this.state.Tarjetas_Credito = data.Tarjetas_Credito;
+        if (Array.isArray(data.Compras_TC)) this.state.Compras_TC = data.Compras_TC;
         if (Array.isArray(data.Categorias) && data.Categorias.length) this.state.Categorias = data.Categorias;
-        // Solo sobrescribir Fijos_Plantilla y Pagos_Mes si el Apps Script ya devuelve esas hojas
         if (Array.isArray(data.Fijos_Plantilla)) this.state.Fijos_Plantilla = data.Fijos_Plantilla;
         if (Array.isArray(data.Pagos_Mes)) this.state.Pagos_Mes = data.Pagos_Mes;
 
@@ -112,7 +115,6 @@ window.LukaAPI = {
     await this.pushAction(action, sheet, item);
   },
 
-  // Inserción rápida en lote: actualiza la app al instante y sincroniza con Sheets en segundo plano
   async upsertMany(sheet, items) {
     const list = this.state[sheet];
     const actions = [];
@@ -124,8 +126,6 @@ window.LukaAPI = {
       actions.push({ action, item });
     });
     this.saveLocal();
-
-    // Sincronizar en paralelo suave sin bloquear la interfaz
     for (const { action, item } of actions) {
       await this.pushAction(action, sheet, item);
     }
